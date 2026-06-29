@@ -1,0 +1,24 @@
+# Local OS/editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Python/tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Temporary extraction and scratch files
+tmp/
+temp/
+*.tmp
+tmp_*
+*_text.txt
+
+# Do not commit source textbooks or scanned references
+*.pdf
+*.djvu
+*.epub
