@@ -1,429 +1,130 @@
-# 飞机设计关键经验公式速查
+# 公式速查与单位核对
 
-> 知识来源: Raymer "Aircraft Design: A Conceptual Approach" 综合
+使用顺序：确认物理量和基准 → 按下表换算 → 在同一单位制内计算 → 检查量纲与数量级。Raymer 第六版附录 A–C 用于单位、大气和空速查阅。下列算例均为独立构造的回归检查。分段任务见 [01](01-overall-design.md)，性能条件见 [06](06-performance.md)，能源边界见 [09](09-propulsion-energy-integration.md)。
 
----
+## 0. 单位先于公式
 
-## 0. 单位纪律
+### 0.1 质量、力和单位制
 
-Raymer 的传统飞机 sizing、重量、性能和成本公式大量使用英制/美制单位。使用本速查表时必须先声明单位体系。
+- 质量 $m$ 和重量 $W=mg$ 分列。概念估算取标准重力 $g_0=9.80665$ m/s²，约 32.17405 ft/s²。SI 中用 kg、N、m、s。美制动力学可用 slug、lbf、ft、s。
+- 原文写 `lb` 时先看定义、表头和量纲。重量和推力通常用 lbf，燃油质量流量常用 lbm/h。若输入有两种合理解释，先澄清或分别给结果。
+- 在标准重力下，数值为 1 lbm 的质量重 1 lbf。以 lbm 和 ft/s² 直接做动力学时须用 $F=ma/g_c$，其中 $g_c\simeq32.17405$ lbm·ft/(lbf·s²)。已转换为 slug 后不再除以 $g_c$。
+- 推重比 $T/W$ 无量纲。质量面密度 kg/m² 乘 $g$ 才是翼载 N/m²。压力与翼载量纲相同。
+- 含拟合系数的公式先还原到原始单位和变量定义，特别注意 ft 与 in、kt 与 ft/s、对数底、百分数与小数、角度与弧度。不得只把输入改成 SI 而沿用有量纲的原系数。
 
-### 0.1 Raymer 常见英制基准
-| 量 | 常见单位 | 注意 |
+### 0.2 换算表
+
+按 [NIST SP 811 附录 B.8](https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8) 的国际英尺和机械马力定义计算，表内数值取近似。
+
+| 输入 | 等值 |
+|---|---|
+| 1 lbm / 1 lbf / 1 slug（分别） | 0.45359237 kg / 4.448221615 N / 14.593903 kg |
+| 1 in，1 ft，1 ft²，1 ft³ | 0.0254 m，0.3048 m，0.09290304 m²，0.028316846592 m³ |
+| 1 nmi，1 statute mile | 1852 m，1609.344 m |
+| 1 kt | 1 nmi/h = 0.51444444 m/s = 1.68780986 ft/s |
+| 1 lbf/ft²，1 psi | 47.880259 Pa，6894.757 Pa |
+| 1 slug/ft³ | 515.37882 kg/m³ |
+| 1 US gal，1 Imperial gal | 3.785411784 L，4.54609 L |
+| 1 hp | 550 ft·lbf/s = 745.699872 W，区别于公制马力 PS |
+| 1 hp/lbm（功率/质量） | 1.643986806 kW/kg |
+| 1 hp/lbf（功率/重量） | 167.64 W/N |
+| 1 Wh，1 kWh | 3600 J，3.6 MJ |
+| 1 rad⁻¹ 的角导数 | $\pi/180$ 每度，反向换算乘 $180/\pi$ |
+
+### 0.3 可复算的单位检查
+
+从仓库根目录调用 [aero_calc.py](../scripts/aero_calc.py)。使用 `--help` 查看单位分组。程序只在同组换算，不会默认为质量乘重力。
+
+```sh
+python scripts/aero_calc.py 120 lbf/ft2 N/m2
+python scripts/aero_calc.py 0.5 "lbm/(lbf*h)" "kg/(N*s)"
+python scripts/aero_calc.py 0.45 "lbm/(hp*h)" g/kWh
+```
+
+依次约为 5745.63 N/m²、$1.41627\times10^{-5}$ kg/(N·s)、273.725 g/kWh。最后两项仍是质量口径。没有执行权限时按下述定义手算。
+
+## 1. 大气、速度与动压
+
+[U.S. Standard Atmosphere 1976](https://ntrs.nasa.gov/citations/19770009539) 的干空气低层近似。$H$ 是位势高度（m），$R_a=287.05287$ J/(kg·K)，$\gamma_a=1.4$。适用范围 0–20 km，不能把高度的英尺数直接代入。实测温压优先。
+
+- $0\le H\le11000$：$T=288.15-0.0065H$ K，$p=101325(T/288.15)^{g_0/(0.0065R_a)}$ Pa。
+- $11000<H\le20000$：$T=216.65$ K，$p=p_{11}\exp[-g_0(H-11000)/(R_a T)]$，$p_{11}\simeq22632.04$ Pa。
+- $\rho=p/(R_aT)$，$a=\sqrt{\gamma_aR_aT}$，$M=V_{TAS}/a$，$q=\rho V_{TAS}^2/2=\rho_0 V_{EAS}^2/2$。海平面 $\rho_0\simeq1.225$ kg/m³，$a_0\simeq340.29$ m/s。11 km 时 $\rho\simeq0.36392$ kg/m³。
+- IAS 经仪表和位置修正得 CAS，再作压缩性修正得 EAS。仅知 IAS 或 CAS 不应直接当 TAS。航路地速按真空速矢量加风矢量求解。跑道积分用地速，气动力用相对空气的速度。参考 [FAA PHAK 第 8、11 章](https://www.faa.gov/regulations_policies/handbooks_manuals/aviation/phak)。
+
+## 2. 机翼与阻力
+
+- $A=b^2/S$，$S=W_0/(W_0/S)$，$b=\sqrt{AS}$。仅固定翼载不能确定面积。面积固定时增大展弦比，翼展增大、平均几何弦 $S/b$ 减小。固定翼展则面积减小。
+- 直边单梯形机翼 $S=b(c_r+c_t)/2$，$\lambda=c_t/c_r$，$\bar c=(2c_r/3)(1+\lambda+\lambda^2)/(1+\lambda)$。平均气动弦与平均几何弦一般不同。折线翼见 [03](03-aero-layout.md)。
+- $L=qSC_L$，$D=qSC_D$，$Re=\rho Vc/\mu$。近似平飞 $C_L=(W/S)/q$。在已拟合范围内取 $C_D=C_{D0}+K C_L^2$，$K=1/(\pi A e)$。同一工况只计一次升致阻力。
+- $V_s=\sqrt{2W/(\rho S C_{L,\max})}$ 为给定构型、重量、1g 的真空速估值。带襟翼的总值为基准值加增量，增量不能单独当总值。二维翼型到全机、升力线斜率、干扰和湿面积阻力见 [02](02-aerodynamics.md)。
+
+## 3. 燃油耗率与航程
+
+先分清输入是耗油质量率、重量率还是已折算的时间倒数。取正的耗油质量流量 $\dot m_f$，$W_i>0$ 为段首重量，$0<f=W_f/W_i\le1$ 为段末与段首重量比。这里下标 $f$ 表示 final。假设无风、准稳态平飞，各式中的效率和性能因子近似恒定。
+
+### 3.1 喷气
+
+质量型 $TSFC=\dot m_f/T$，SI 单位 kg/(N·s)。重量型 $c_T=g_0 TSFC$，单位 s⁻¹。若输入已是重量型 h⁻¹，只需除以 3600。标准重力下，输入 $x$ lbm/(lbf·h) 对应 $c_T=x/3600$ s⁻¹。不要再乘一次 9.81 或 32.17。
+
+$$R=\frac{V}{c_T}\frac{L}{D}\ln(1/f),\qquad t=\frac{L/D}{c_T}\ln(1/f)$$
+
+航程式取恒定 TAS 或短段代表值。定高定速时随燃油消耗 $C_L$ 下降，不保证 $L/D$ 恒定。若变化明显，按 [06 §2](06-performance.md) 分段积分。$V$ 用 m/s、$c_T$ 用 s⁻¹ 时得 m。若 $V$ 用 kt、$c_T$ 用 h⁻¹，则得 nmi。
+
+例：180 m/s，$L/D=15$，$f=0.8$，TSFC 为 0.5 lbm/(lbf·h)，段航程约 4337.91 km。该耗油率取自 [Virginia Tech A4 第 22 页](https://www.aoe.vt.edu/content/dam/aoe_vt_edu/people/faculty/praj/avd-fundamentals/A4%20-%20Initial%20Sizing%20-%20Takeoff%20Weight%20Estimation.pdf#page=22) 的高涵道比涡扇巡航初值。同表等待初值为 0.4 lbm/(lbf·h)。实际计算优先用对应高度、马赫数和推力设定下的发动机数据。
+
+### 3.2 螺旋桨
+
+质量型 $BSFC=\dot m_f/P_{shaft}$，重量型 $c_P=g_0 BSFC$。用 kg/J 乘 m/s² 得 m⁻¹。输入 $y$ kg/kWh 时，$c_P=g_0y/(3.6\times10^6)$ m⁻¹。输入 $x$ lbm/(hp·h) 时，标准重力下 $c_P=x/(550\times3600)$ ft⁻¹，换成 m⁻¹ 再除以 0.3048。
+
+$$R=\frac{\eta_p}{c_P}\frac{L}{D}\ln(1/f),\qquad f=\exp\left[-\frac{Rc_P}{\eta_p(L/D)}\right]$$
+
+例：$\eta_p=0.8$，$L/D=12$，$f=0.8$，BSFC 为 0.45 lbm/(hp·h)，段航程约 2872.92 km。给定恒速时才直接用 $t=R/V$。变工况按 [06 §2](06-performance.md) 积分。
+
+资料：[NASA 推力耗油率](https://www.grc.nasa.gov/www/k-12/airplane/sfc.html)、[MIT Breguet 推导](https://ocw.mit.edu/courses/16-001-unified-engineering-materials-and-structures-fall-2021/mit16_001_f21_lec_driver_art.pdf#page=7)、[Marchman 第 6 章](https://eng.libretexts.org/Bookshelves/Aerospace_Engineering/Aerodynamics_and_Aircraft_Performance_3e_%28Marchman%29/06%3A_Range_and_Endurance)。
+
+## 4. 性能与约束速查
+
+固定重量和密度，采用第 2 节极曲线。以下是数学最优点，需与失速裕度、最大动压、马赫数和可用推力范围求交。
+
+| 目标 | 最优 $C_L$ | 速度相对最小阻力速度 $V_{md}$ |
 |---|---|---|
-| 重量/力 | lb, lbf | Raymer 中 `W` 通常是重量/力，不是质量 |
-| 质量 | slug | 动力学中若需要质量，$m = W/g$ |
-| 长度 | ft, in | 部件重量公式常混用 ft 和 in，按公式说明处理 |
-| 面积 | ft² | 翼载常用 lb/ft² |
-| 速度 | ft/s, kt, Mach | Breguet 公式中速度与时间单位必须匹配 |
-| 距离 | ft, n mile | 1 n mile = 6076.12 ft = 1852 m |
-| 密度 | slug/ft³ | 海平面 $\rho_0 = 0.002377$ slug/ft³ |
-| 功率 | hp | 1 hp = 550 ft-lb/s = 745.7 W |
-| 喷气 SFC | 1/hr 或 lb/hr/lb | 与航程公式中的时间单位一致 |
-| 螺旋桨 SFC | lb/hr/bhp | 转换推力等效 SFC 时要包含 550 和 $\eta_p$ |
+| 最小阻力、最大升阻比 | $\sqrt{C_{D0}/K}$ | 1 |
+| 最小需用推进功率 $DV$ | $\sqrt{3C_{D0}/K}$ | $3^{-1/4}\approx0.760$ |
+| 喷气定高最大瞬时单位燃油航程，TSFC 固定 | $\sqrt{C_{D0}/(3K)}$ | $3^{1/4}\approx1.316$ |
 
-### 0.2 SI 常见基准
-| 量 | 常见单位 |
+$V_{md}=\sqrt{2W/(\rho S)}(K/C_{D0})^{1/4}$，$(L/D)_{\max}=1/(2\sqrt{K C_{D0}})$。
+
+- 比剩余功率 $P_s=V(T-D)/W$，量纲 m/s。只有定速、无风梯度时才直接等于爬升率。
+- 等效恒加速度时，滑跑 $s=(V_{g,2}^2-V_{g,1}^2)/(2a_x)$。起降全程、刹车和障碍物需另算，见 [06 §3](06-performance.md)。
+- 水平协调转弯 $n=1/\cos\phi$，$|\dot\psi|=g\sqrt{n^2-1}/V$。转 $N$ 圈耗时 $2\pi NV/(g\sqrt{n^2-1})$，$n>1$。持续转弯还需满足推力约束。
+- 用当前 $W/S$ 求 $D/W=qC_{D0}/(W/S)+Kn^2(W/S)/q$，按 [10 §4](10-weights-cost-optimization.md) 换回起飞基准。
+
+## 5. 质量、力矩与能量
+
+| 核对对象 | 关系与限制 |
 |---|---|
-| 质量 | kg |
-| 重量/力 | N |
-| 长度 | m |
-| 面积 | m² |
-| 速度 | m/s, km/h |
-| 密度 | kg/m³ |
-| 功率 | W, kW |
-| 电池比能量 | Wh/kg |
-
-### 0.3 强制换算规则
-- 不要在同一个公式中混用 kg 和 lb、m 和 ft、N 和 lbf。
-- 若使用 Raymer 英制公式，先把输入转换为 lb/lbf、ft、ft²、slug/ft³、ft/s、hr 或 s。
-- 若使用 SI 公式，先把重量转为力 $W=mg$，不要把 kg 当 N 使用。
-- Breguet 航程: $R$、$V$、$C$ 的单位必须互相匹配。例如 $C$ 为 1/hr 时，$V$ 用 n mile/hr 或 ft/hr；$C$ 为 1/s 时，$V$ 用 ft/s 或 m/s。
-- 翼载换算: 1 lb/ft² = 47.8803 N/m² = 4.88243 kgf/m²。
-- 推重比 $T/W$ 是无量纲，但 $T$ 和 $W$ 必须同为 lbf 或同为 N。
-- 电动飞机 BMF 公式通常使用 SI/metric: kg、kW、Wh/kg、km/h 或 m/s，按公式说明统一。
-
-### 0.4 常用换算
-| 换算 | 数值 |
-|---|---|
-| 1 lb | 4.44822 N |
-| 1 slug | 14.5939 kg |
-| 1 ft | 0.3048 m |
-| 1 ft² | 0.092903 m² |
-| 1 kt | 0.514444 m/s = 1.68781 ft/s |
-| 1 n mile | 1852 m = 6076.12 ft |
-| 1 hp | 745.7 W |
-| 1 lb/ft² | 47.8803 N/m² |
-| 1 hp/lb | 1.226 kW/kg |
-
----
-
-## 1. 重量估算
-
-### 1.1 任务燃油分数
-| 任务段 | W_i/W_{i-1} |
-|--------|------------|
-| 起飞 | 0.970 |
-| 爬升 | 0.985 |
-| 巡航 | 由航程方程计算 |
-| 待机 | 由续航方程计算 |
-| 下降 | 0.995 |
-| 着陆+备份 | 0.995 |
-
-### 1.2 空重系数 (Empirical)
-$$W_E = A \cdot W_{TO}^C$$
-
-| 飞机类型 | A | C |
-|----------|---|---|
-| 螺旋桨通用航空 | 0.95 | 0.93 |
-| 喷气教练机 | 1.55 | 0.93 |
-| 军用战斗机 | 2.0 | 0.93 |
-| 喷气运输机 | 1.05 | 0.93 |
-| 轰炸机 | 1.15 | 0.93 |
-
----
-
-## 2. 气动参数
-
-### 2.1 升力线斜率
-亚声速 (完整机翼):
-$$C_{L_\alpha} = \frac{2\pi A}{2 + \sqrt{4 + \frac{A^2 \beta^2}{\eta^2}(1 + \frac{\tan^2\Lambda_{max_t}}{\beta^2})}}$$
-
-超声速:
-$$C_{L_\alpha} = \frac{4A}{\sqrt{M^2-1}}$$
-
-### 2.2 零升阻力
-$$C_{D_0} = C_{fe} \cdot \frac{S_{wet}}{S_{ref}}$$
-
-### 2.3 升致阻力
-$$C_{D_i} = \frac{C_L^2}{\pi A e}$$
-
-直翼: $e = 1.78(1 - 0.045A^{0.68}) - 0.64$
-后掠翼: $e = 4.61(1 - 0.045A^{0.68})(\cos\Lambda_{LE})^{0.15} - 3.1$
-
-### 2.4 总阻力
-$$C_D = C_{D_0} + \frac{C_L^2}{\pi A e}$$
-
-### 2.5 最大升力
-$$C_{L_{max}} = 0.9 \cdot C_{l_{max}} \cdot \cos\Lambda_{c/4}$$
-
----
-
-## 3. 推进参数
-
-### 3.1 推力耗油率 (SFC)
-| 发动机类型 | 巡航 | 待机 |
-|-----------|------|------|
-| 涡喷 | 0.9 | 0.8 |
-| 低涵道比涡扇 | 0.8 | 0.7 |
-| 高涵道比涡扇 | 0.5 | 0.4 |
-
-### 3.2 推力高度衰减 (亚声速涡扇)
-$$T_{alt} \approx T_{SL} \cdot \sigma^{0.7}$$
-
-### 3.3 螺旋桨效率
-$$\eta_p \approx 0.8$$ (典型)
-固定距待机: $\eta_p \approx 0.7$
-
----
-
-## 4. 性能公式
-
-### 4.1 航程
-喷气: $R = \frac{V}{C} \cdot \frac{L}{D} \cdot \ln\frac{W_1}{W_2}$
-
-螺旋桨: $R = \frac{\eta_p}{C_p} \cdot \frac{L}{D} \cdot \ln\frac{W_1}{W_2}$
-
-### 4.2 爬升率
-$$ROC = V\left(\frac{T}{W} - \frac{D}{W}\right)$$
-
-### 4.3 起飞距离 (简化)
-$$S_{TO} \approx \frac{1.44 W^2}{g \rho S C_{L_{max}} T}$$
-
-### 4.4 着陆距离 (简化)
-$$S_{land} \approx \frac{0.3 W^2}{g \rho S C_{L_{max}} \mu}$$
-
-### 4.5 最小滑翔速度
-$$V_{bg} = \sqrt{\frac{2W}{\rho S}\sqrt{\frac{K}{C_{D_0}}}}$$
-
-### 4.6 最大转弯过载
-$$n_{max} = \frac{q S C_{L_{max}}}{W}$$
-
----
-
-## 5. 几何估算
-
-### 5.1 平均气动弦长 (梯形翼)
-$$\bar{c} = \frac{2}{3} c_r \frac{1 + \lambda + \lambda^2}{1 + \lambda}$$
-
-### 5.2 参考面积
-$$S_{ref} = \frac{c_r + c_t}{2} \cdot b$$
-
-### 5.3 湿面积估算
-翼面: $S_{wet\_wing} \approx 2 \cdot S_{exposed}$
-机身: $S_{wet\_fus} \approx \pi D L \cdot f(\lambda_f)$
-尾翼: $S_{wet\_tail} \approx 2 \cdot S_{tail}$
-
-### 5.4 端板/翼梢小翼等效展弦比
-端板: $A_{eff} = A(1 + 1.9h/b)$
-翼梢小翼: $A_{eff} = A(1 + h/b)^2$
-
----
-
-## 6. 稳定性公式
-
-### 6.1 静稳定裕度
-$$SM = \frac{X_{np} - X_{cg}}{\bar{c}} \times 100\%$$
-
-### 6.2 配平力矩方程
-$$C_{m_{cg}} = C_L(X_{cg} - X_{ac_w}) + C_{m_w} + C_{m_{fus}} - \eta_h\frac{S_h}{S}C_{L_h}(X_{ac_h} - X_{cg}) = 0$$
-
-### 6.3 下洗角
-$$\epsilon \approx \frac{C_L}{\pi A}$$
-
-### 6.4 气动中心迁移
-$$\Delta x_{ac} = 0.26(M-0.4)^{2.5} \quad (0.4 < M < 1.1)$$
-$$\Delta x_{ac} = 0.112 - 0.004M \quad (M > 1.1)$$
-
----
-
-## 7. 重量统计公式
-
-### 7.1 蒙皮摩擦阻力等效系数
-| 类型 | C_fe |
-|------|------|
-| 民航运输机 | 0.0026 |
-| 轰炸机 | 0.0030 |
-| 战斗机 | 0.0035 |
-| 轻型飞机(单发) | 0.0055 |
-
-### 7.2 干扰因子
-| 构型 | Q |
-|------|---|
-| 翼身融合 | 1.0 |
-| 短舱贴装 | 1.5 |
-| 短舱离体 | 1.0 |
-| 尾翼 | 1.03-1.08 |
-
----
-
-## 8. 典型设计参数范围
-
-### 8.1 亚声速运输机
-| 参数 | 范围 |
-|------|------|
-| M巡航 | 0.78-0.85 |
-| L/D_max | 15-18 |
-| T/W | 0.3-0.4 |
-| W/S | 100-140 lb/ft² |
-| A | 8-12 |
-| λ | 0.25-0.35 |
-| Λ_{c/4} | 25°-35° |
-
-### 8.2 超声速战斗机
-| 参数 | 范围 |
-|------|------|
-| M_max | 1.8-2.5 |
-| L/D_max | 8-12 |
-| T/W | 0.8-1.2 |
-| W/S | 60-80 lb/ft² |
-| A | 2.5-4 |
-| λ | 0.2-0.4 |
-| Λ_{c/4} | 40°-55° |
-
-### 8.3 螺旋桨通用航空
-| 参数 | 范围 |
-|------|------|
-| V巡航 | 120-180 KTAS |
-| L/D_max | 10-14 |
-| P/W | 0.08-0.15 hp/lb |
-| W/S | 15-25 lb/ft² |
-| A | 6-8 |
-| λ | 0.5-0.7 |
-| Λ_{c/4} | 0°-5° |
-
----
-
-## 9. 国内总体设计教材亚音速极曲线公式
-
-$$C_{D_0} = (0.9 + 0.15M_a)[3C_f(1 + 3.3(t/c))\cos\Lambda_{1/4} + 0.009X_{SE}/S + (0.008k_R - 0.5/R_f)S_M/S + C_{DE}S_E/S + 0.0002]$$
-
-其中:
-- C_f: 摩擦系数 (层流=1.328/√Re, 湍流=0.074/Re^0.2)
-- X_SE: 发动机短舱横截面面积
-- C_{DE}: 短舱阻力系数 (BPR=2: 0.1; BPR=5: 0.085; BPR=8: 0.065)
-- R_f: 机身长细比
-
----
-
-## 10. 最大升力系数估算（国内总体设计教材）
-
-**无襟翼**:
-$$C_{L_{max}} = 0.9 C_{l_{max}} \cos\Lambda_{0.25c}$$
-
-**有襟翼（非全翼展）**:
-$$C_{L_{max}} = \frac{S_{fz}}{S} \Delta C_{L_{max}}^{全翼展}$$
-
-襟翼弦长比:
-- 开裂式: c_f/c ≈ 0.25
-- 简单襟翼: c_f/c ≈ 0.30
-- 后退襟翼: c_f/c ≈ 0.30-0.40
-
-最大偏角:
-- 开裂式: 55°-60°
-- 简单襟翼: 40°-50°
-
----
-
-## 11. 隐身设计参数（国内总体设计教材）
-
-- 进气道S弯: 避免电磁波直达压气机
-- 唇口后掠角: 与机翼前缘后掠角一致
-- 垂尾外倾角: 27°(F-22) ~ 47°(YF-23)
-- 反射波束: 4波束系为最优(YF-23)
-- 吸波材料: 进气口隔波栅板、进气道内导流片
-
----
-
-## 12. 任务段重量分数详细计算
-
-### 12.1 加速段
-亚声速加速:
-$$\frac{W_i}{W_{i-1}} = 1 - 0.035\left(\frac{M_2^2 - M_1^2}{M_{max}}\right)$$
-
-从 M=0.1 加速到 M=0.8: W/W₀ ≈ 0.9805
-从 M=0.1 加速到 M=2.0: W/W₀ ≈ 0.937
-
-### 12.2 战斗段
-已知时间:
-$$\frac{W_i}{W_{i-1}} = 1 - C \cdot (T/W) \cdot d$$
-
-由转弯次数确定:
-$$d = \frac{2\pi x}{g \sqrt{n^2 - 1}}$$
-
-### 12.3 下降段
-估算值:
-$$\frac{W_i}{W_{i-1}} = 0.990 \sim 0.995$$
-
-### 12.4 着陆+备份
-估算值:
-$$\frac{W_i}{W_{i-1}} = 0.992 \sim 0.997$$
-
----
-
-## 13. 性能推力需求
-
-### 13.1 巡航推力匹配
-$$\left(\frac{T}{W}\right)_{cruise} = \frac{1}{(L/D)_{cruise}}$$
-
-### 13.2 爬升推力匹配
-$$\left(\frac{T}{W}\right)_{climb} = \frac{1}{(L/D)_{climb}} + \frac{V_{vertical}}{V}$$
-
-### 13.3 换算到起飞条件
-$$\left(\frac{T}{W}\right)_{takeoff} = \left(\frac{T}{W}\right)_{condition} \cdot \frac{W_{condition}}{W_{takeoff}} \cdot \frac{T_{takeoff}}{T_{condition}}$$
-
----
-
-## 14. 最小推力/最大升阻比条件
-
-### 14.1 最小推力速度
-$$V_{min\_T} = \sqrt{\frac{2W}{\rho S}\sqrt{\frac{K}{C_{D_0}}}}$$
-
-### 14.2 最小推力升力系数
-$$C_{L_{min\_T}} = \sqrt{\frac{C_{D_0}}{K}}$$
-
-### 14.3 最小推力时的 L/D
-$$(L/D)_{max} = \frac{1}{2\sqrt{K \cdot C_{D_0}}}$$
-
-### 14.4 最小功率速度
-$$V_{min\_P} \approx 0.76 \cdot V_{min\_T}$$
-
-### 14.5 最小功率升力系数
-$$C_{L_{min\_P}} = \sqrt{\frac{4C_{D_0}}{K}} = \sqrt{4} \cdot C_{L_{min\_T}}$$
-
----
-
-## 15. 大气模型
-
-### 15.1 标准大气 (海平面)
-- 温度: 15°C (288.15 K)
-- 压力: 101325 Pa (2116.2 lb/ft²)
-- 密度: 1.225 kg/m³ (0.002377 slug/ft³)
-- 声速: 340.3 m/s (1116.4 ft/s)
-
-### 15.2 对流层 (0-11 km)
-$$T = 288.15 - 0.0065h$$
-$$\rho = \rho_0 \left(\frac{T}{288.15}\right)^{4.256}$$
-
-### 15.3 平流层 (11-20 km)
-$$T = 216.65 \text{ (constant)}$$
-$$\rho = \rho_{11} \cdot \exp\left(\frac{-(h-11000) \cdot g}{R \cdot 216.65}\right)$$
-
----
-
-## 16. 超声速面积律
-
-### 16.1 跨声速面积律
-$$C_{D_{wave}} \propto \left(\frac{d^2A}{dx^2}\right)^2$$
-
-A = 沿机身轴线的横截面积
-
-### 16.2 面积分布优化
-- 理想: 横截面积沿轴线平滑变化 (Sears-Haack体)
-- 实际: 在最大截面处"收腰"以减小波阻
-- 收腰量取决于机身和机翼的面积分布叠加
-
----
-
-## 17. 电动飞机 Battery Mass Fraction
-
-> 来源: Raymer 第六版 Ch.20。电池飞机任务中质量近似不随能量消耗降低，不能使用燃油重量分数连乘法。
-
-### 17.1 可用电池能量
-$$E_{avail} = m_b E_{sh}\eta_{b2s}$$
-
-其中:
-- $m_b$: 电池质量, kg
-- $E_{sh}$: 电池比能量, Wh/kg
-- $\eta_{b2s}$: 电池到电机轴总效率
-
-### 17.2 已知运行时间的电池质量分数
-$$BMF = \frac{m_b}{m_0} \approx \frac{1000 E P_{used}}{m_0 E_{sh}\eta_{b2s}}$$
-
-其中 $E$ 为小时，$P_{used}$ 为 kW。
-
-### 17.3 电动巡航/待机趋势
-$$BMF_{cruise} \propto \frac{R}{E_{sh}\eta_{b2s}\eta_p(L/D)}$$
-
-$$BMF_{loiter} \propto \frac{E V}{E_{sh}\eta_{b2s}\eta_p(L/D)}$$
-
-任务总 BMF 通常为各段 BMF 相加，再与可用于电池的质量分数比较。
-
----
-
-## 18. 成本与优化速查
-
-### 18.1 生命周期成本
-$$LCC = C_{RDT\&E} + C_{production} + C_{O\&S} + C_{disposal}$$
-
-不要混用 flyaway cost、program cost 和 LCC。
-
-### 18.2 成本估算关系
-$$Cost = aX^b\prod K_i$$
-
-其中 $X$ 可为重量、数量、复杂度或性能参数，$K_i$ 为材料、制造方法、技术成熟度等修正。
-
-### 18.3 Carpet plot 判据
-- 可行点必须满足所有 T/W-W/S 约束。
-- 最优点通常是满足所有约束的最低重量/成本/效能等值线处。
-- 如果优化改变了包装条件，例如燃油或起落架装不下，必须重新布局后再计算。
-
----
-
-## 19. 推荐专题文件
-
-- 构型、loft、起落架、系统: `08-configuration-systems-integration.md`
-- 推进、燃油、电动能源: `09-propulsion-energy-integration.md`
-- 重量、成本、优化: `10-weights-cost-optimization.md`
-- 特殊飞行器: `11-special-aircraft-concepts.md`
-- 端到端工作流: `12-design-workflow-checklists.md`
+| 空重与燃油 | 分数法 $W_0=(W_{crew}+W_{payload})/(1-f_e-f_{fuel})$ 需各项互斥，分母为正，分数与重量自洽。见 [01](01-overall-design.md) |
+| 燃油 | 质量密度下 $V_f=m_f/\rho_f=W_f/(g\rho_f)$。再检查不可用量和膨胀空间，见 [08](08-configuration-systems-integration.md) |
+| 结构 | 对半翼净线载积分求剪力和弯矩，区分均布与椭圆载荷，见 [04](04-structures.md) |
+| 静裕度 | $SM=(x_{np}-x_{cg})/\bar c$，按向后为正，同一原点。0.05 即 5% MAC。配平与动压比见 [05](05-flight-control.md) |
+| 电池 | $BMF=m_b/m_0$。轴端功率除以传动效率后加电池侧辅机功率，分段积分。可用窗口、功率和散热见 [09 §5](09-propulsion-energy-integration.md) |
+| 悬停 | 用有效盘面积、空气密度和需用总推力求理想功率下界，见 [11 §3](11-special-aircraft-concepts.md) |
+
+## 6. 可选计算函数
+
+在仓库根目录使用 Python 3.8+。`isa` 使用位势米，`polar_speeds` 返回 TAS（m/s），`jet_range_m` 和 `prop_range_m` 接收质量型耗油率及其单位字符串。
+
+`battery_mass_bounds` 的每段输入为（小时，轴功率 kW，电池至轴效率，电池侧辅助功率 kW，该段允许的包级比功率 kW/kg）。比功率未知填 `None`，此时只报告能量下界，功率及综合下界均标为未知。许用值需反映持续时间、SOC、温度及上一段的热影响。不能把长时负载拆成短段来套用峰值额定。
+
+```python
+from scripts.aero_calc import isa, polar_speeds, jet_range_m, prop_range_m, battery_mass_bounds
+
+air = isa(11000)
+print(air.density_kg_m3)
+print(polar_speeds(12000, 16, 1.225, 0.025, 0.045))
+print(jet_range_m(180, 15, 0.8, 0.5, "lbm/(lbf*h)"))
+print(prop_range_m(0.8, 12, 0.8, 0.45, "lbm/(hp*h)"))
+bounds = battery_mass_bounds([(0.5, 18, 0.9, 1, 0.30)], 250, 0.8)
+print(bounds.energy_kg, bounds.power_kg, bounds.minimum_kg)  # 52.5 70.0 70.0
+```

@@ -1,89 +1,51 @@
-# AeroDesign Agent
+# AeroDesign Skill
 
-AeroDesign is an aircraft conceptual and preliminary design agent for GitHub Copilot / Codex-style agent workflows. It packages an aircraft design prompt (`AeroDesign.agent.md`) with a routed knowledge base under `aero-knowledge/`.
+AeroDesign is a skill for aircraft conceptual and preliminary design. It connects a design question to the relevant engineering notes, checks units and assumptions, and helps compare aircraft on a common mission.
 
-本仓库面向飞机总体设计、气动布局、翼载/推重比估算、性能分析、稳定操纵、重量/成本权衡、电动飞机和特殊飞行器概念设计等任务。
+AeroDesign 为飞机总体设计、气动布局、性能、稳定操纵和方案评审提供中文知识库，支持中英文提问。计算时区分已知条件、估算假设与待验证结论。
 
-## Features
+## Getting started
 
-- Aircraft conceptual design workflow guidance from requirements to sizing iterations.
-- Topic-routed knowledge files for aerodynamics, layout, structures, stability, performance, propulsion, weights, cost, and special concepts.
-- Raymer 6th edition chapter routing map for deciding which knowledge files to read for a given design question.
-- Explicit unit-discipline rules for Imperial/US customary and SI calculations.
-- Quick-reference formulas for sizing, Breguet range/endurance, performance constraints, tail volume, drag buildup, and electric aircraft battery mass fraction.
+Use a checkout that contains [SKILL.md](SKILL.md). Place the whole repository in your tool's skills directory under the name `aero-design`. Keep `aero-knowledge/` and `scripts/` next to `SKILL.md`. For a manual session, ask the assistant to read `SKILL.md` from this checkout and follow its links.
 
-## Repository Structure
+In a client that supports explicit skill selection, invoke `$aero-design`. The knowledge base is readable without Python. The optional calculations and tests require Python 3.8+ and use only the standard library.
 
-```text
-.
-├── AeroDesign.agent.md
-├── aero-knowledge/
-│   ├── 00-raymer-6e-map.md
-│   ├── 01-overall-design.md
-│   ├── 02-aerodynamics.md
-│   ├── 03-aero-layout.md
-│   ├── 04-structures.md
-│   ├── 05-flight-control.md
-│   ├── 06-performance.md
-│   ├── 07-design-formulas.md
-│   ├── 08-configuration-systems-integration.md
-│   ├── 09-propulsion-energy-integration.md
-│   ├── 10-weights-cost-optimization.md
-│   ├── 11-special-aircraft-concepts.md
-│   └── 12-design-workflow-checklists.md
-└── README.md
+## Examples
+
+- 用 `$aero-design` 比较展弦比从 5 增至 10 时，固定翼展和固定起飞重量及翼载两种方案的翼面积、弦长和诱导阻力。
+- Review a four-seat electric aircraft for a 45-minute mission. Separate pack energy, continuous shaft power, peak power and reserves. Identify any missing inputs.
+- 一架固定翼飞机的重量为 2,200 lbf，翼面积为 160 ft²。求 SI 翼载，并说明还需要什么数据才能估算失速速度。
+- Compare conventional, V-tail and canard configurations for a Mach 0.78 business jet. Check trim and CG constraints at the same payload and range.
+
+## Knowledge base
+
+| Task | Notes |
+|---|---|
+| Plan a design or review | [Chapter map](aero-knowledge/00-raymer-6e-map.md), [Sizing](aero-knowledge/01-overall-design.md), [Workflow](aero-knowledge/12-design-workflow-checklists.md) |
+| Develop the airframe | [Aerodynamics](aero-knowledge/02-aerodynamics.md), [Layout](aero-knowledge/03-aero-layout.md), [Structures](aero-knowledge/04-structures.md), [Systems](aero-knowledge/08-configuration-systems-integration.md) |
+| Check flight conditions | [Stability and control](aero-knowledge/05-flight-control.md), [Performance](aero-knowledge/06-performance.md), [Units and formulas](aero-knowledge/07-design-formulas.md) |
+| Compare concepts | [Propulsion and energy](aero-knowledge/09-propulsion-energy-integration.md), [Weights and cost](aero-knowledge/10-weights-cost-optimization.md), [Special concepts](aero-knowledge/11-special-aircraft-concepts.md) |
+
+## Unit checks
+
+AeroDesign distinguishes mass (`kg`, `lbm`, `slug`) from force (`N`, `lbf`), true airspeed from groundspeed, and mass-based fuel consumption from weight-based rates. Empirical coefficients retain their original units. Specify the meaning of an ambiguous `lb` before calculating.
+
+Run these commands from the repository root to check conversions and run the regression suite.
+
+```sh
+python scripts/aero_calc.py 1 hp/lbm kW/kg
+python scripts/aero_calc.py 120 lbf/ft2 N/m2
+python -m unittest discover -s tests -v
 ```
 
-## Installation
+The first two results should be about 1.644 kW/kg and 5,746 N/m². More examples and assumptions are in the [unit reference](aero-knowledge/07-design-formulas.md).
 
-For GitHub Copilot agent markdown workflows on Windows, clone or copy this repository into:
+## Sources and scope
 
-```powershell
-C:\Users\<you>\.copilot\agents
-```
+The notes summarize aircraft design methods and link to supporting sources, including Raymer's *Aircraft Design: A Conceptual Approach* (6th edition). The original textbooks and scanned PDFs are not distributed. For a correction, include the affected section, operating condition, units and a reproducible example or reference.
 
-For Codex-style skill use, keep the same relative structure so the agent file can find:
-
-```text
-aero-knowledge/
-```
-
-Then ask the assistant to use `AeroDesign` for aircraft design questions.
-
-## Usage Examples
-
-```text
-Use AeroDesign to estimate wing loading and thrust-to-weight ratio for a 4-seat electric aircraft.
-```
-
-```text
-用 AeroDesign 评估一架 20 kg 固定翼无人机的翼载、起飞距离和尾翼体积系数。
-```
-
-```text
-Use AeroDesign to compare conventional tail, V-tail, and canard layouts for a Mach 0.78 business jet.
-```
-
-## Unit Discipline
-
-Raymer-style aircraft design formulas often use Imperial/US customary units such as `lb`, `ft`, `slug`, `kt`, `n mile`, `hp`, `lb/hr/lb`, and `lb/hr/bhp`. The agent is instructed to:
-
-- declare the active unit system before calculation;
-- treat `lb` in sizing and weight formulas as pound-force weight unless mass is explicitly stated;
-- use `slug` for Imperial mass in dynamics;
-- convert consistently before combining SI and Imperial values;
-- show source units and converted units for weight/mass, speed, distance, area, density, SFC, and power.
-
-This is especially important because many aircraft design references mix conventions, while electric-aircraft analysis is often clearer in SI/metric units.
-
-## Source Material Notice
-
-The knowledge base is a study-oriented summary and routing aid derived from public aircraft design concepts and user-provided reference material. It does not include or redistribute the source PDF textbooks. Users should consult the original books and standards for authoritative tables, figures, derivations, and design limits.
-
-## Scope
-
-AeroDesign is intended for conceptual and preliminary design support. It should not be used as the only basis for certification, manufacturing release, flight safety decisions, or detailed structural substantiation.
+Use the skill for conceptual and preliminary estimates. Certification, manufacturing release and flight decisions require the applicable standards, aircraft-specific data and independent engineering verification.
 
 ## License
 
-MIT License. See [LICENSE](LICENSE).
+[MIT License](LICENSE)
